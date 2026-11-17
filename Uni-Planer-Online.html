@@ -639,6 +639,7 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
     <div class="pbar" id="kk-pbar" hidden><span id="kk-pfill"></span></div>
     <div class="frow" id="kk-ctl">
       <button type="button" class="primary" id="kk-start" style="flex:none">Lernen</button>
+      <button type="button" class="ghost" id="kk-new" style="flex:none">Neue Karten</button>
       <button type="button" class="ghost" id="kk-shuffle" style="flex:none">Alle durchgehen</button>
       <button type="button" class="ghost" id="kk-marked" style="flex:none">Markierte üben</button>
       <button type="button" class="ghost" id="kk-hard" style="flex:none">Schwerste zuerst</button>
@@ -1615,7 +1616,7 @@ function renderFachView(){
     $("ex-t2ab").value = ex.t2ab || "";
     $("ex-reg1").checked = !!ex.reg1;
     $("ex-reg2").checked = !!ex.reg2;
-    kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
+    kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
     kqCards = []; var kqb = $("kk-quiz-box"); if (kqb) kqb.hidden = true;
     $("gr-note").value = c.grade > 0 ? c.grade : "";
     $("gr-ects").value = c.ects > 0 ? c.ects : "";
@@ -3635,7 +3636,7 @@ $("kq-stop").addEventListener("click", function(){
 $("kk-quiz").addEventListener("click", function(){
   var my = kkPoolFor(fachId);
   if (my.length < 4){ toast("Für das Quiz brauchst du mindestens 4 Karten in diesem Fach."); return; }
-  kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
+  kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
   kqCards = kqShuffle(my.slice()).slice(0, 20);
   kqIdx = 0; kqScore = 0;
   renderQuiz();
@@ -3658,6 +3659,8 @@ function kkStartAlt(){
   kkMarkRound = false;
   kkHardRound = false;
   kkAltRound = true;
+  kkNewRound = false;
+  kkAllRound = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
@@ -3910,7 +3913,19 @@ setTimeout(autoSweep, 4000);
 setTimeout(autoSweep, 25000);
 
 /* ---- Karteikarten pro Fach ---- */
-var kkMode = false, kkCurrent = null, kkShowing = false, kkQueue = [], kkEasyCnt = {}, kkRequeue = true, kkTotal = 0, kkMarkRound = false, kkHardRound = false, kkAltRound = false, kkBack = [];
+var kkMode = false, kkCurrent = null, kkShowing = false, kkQueue = [], kkEasyCnt = {}, kkRequeue = true, kkTotal = 0, kkMarkRound = false, kkHardRound = false, kkAltRound = false, kkNewRound = false, kkAllRound = false, kkBack = [];
+function kkStableOrder(a, b){ return (a.createdAt || 0) - (b.createdAt || 0) || (String(a.id) < String(b.id) ? -1 : 1); }
+function kkPosAll(){ try { var o = JSON.parse(localStorage.getItem("uni-planer.kkpos") || "{}"); return (o && typeof o === "object") ? o : {}; } catch(e){ return {}; } }
+function kkPosGet(cid){ return kkPosAll()[cid] || null; }
+function kkPosSet(cid, done, total){
+  try {
+    var o = kkPosAll();
+    if (done > 0 && done < total) o[cid] = { done: done, total: total };
+    else delete o[cid];
+    localStorage.setItem("uni-planer.kkpos", JSON.stringify(o));
+  } catch(e){}
+}
+function kkSavePos(){ if (kkAllRound && fachId) kkPosSet(fachId, Math.max(0, kkTotal - kkQueue.length), kkTotal); }
 function kkCardsFor(cid){ return cards.filter(function(k){ return k.courseId === cid; }); }
 function kkPoolFor(cid){ return cards.filter(function(k){ return k.courseId === cid && !k.alt; }); }
 function kkDueList(cid){
@@ -3925,13 +3940,17 @@ function renderKk(c){
   var due = kkDueList(c.id);
   $("kk-status").textContent = (kkMode && !kkAltRound)
     ? (kkRequeue
-      ? "Lern-Runde: noch " + kkQueue.length + " Karten – „Kann ich noch nicht“ kommt gleich wieder, „Kann ich“ später nochmal."
-      : (kkHardRound ? "Schwerste zuerst: noch " : (kkMarkRound ? "Markierte Karten: noch " : "Durchgehen: noch ")) + kkQueue.length + " von " + kkTotal + " Karten – jede kommt genau einmal dran.")
+      ? (kkNewRound ? "Neue Karten: noch " : "Lern-Runde: noch ") + kkQueue.length + " Karten – „Kann ich noch nicht“ kommt gleich wieder, „Kann ich“ später nochmal."
+      : (kkHardRound ? "Schwerste zuerst: noch " : (kkMarkRound ? "Markierte Karten: noch " : "Durchgehen: noch ")) + kkQueue.length + " von " + kkTotal + " Karten – jede kommt genau einmal dran." + (kkAllRound ? " Feste Reihenfolge – dein Stand wird gemerkt." : ""))
     : (my.length
       ? my.length + (my.length === 1 ? " Karte" : " Karten") + " · " + (due.length ? due.length + " zum Lernen offen" : "für heute alles wiederholt")
       : "Lege Frage-Antwort-Karten zu diesem Fach an – sie kommen im gleichen Wiederholungs-Rhythmus dran wie deine Vokabeln.");
   $("kk-start").textContent = due.length ? "Lernen (" + due.length + " offen)" : "Extra-Runde lernen";
   $("kk-start").disabled = !my.length;
+  var newN = 0;
+  my.forEach(function(k){ if (!k.rating) newN++; });
+  $("kk-new").textContent = newN ? "Neue Karten (" + newN + ")" : "Neue Karten";
+  $("kk-new").disabled = !newN;
   $("kk-shuffle").disabled = !my.length;
   var markedN = 0;
   my.forEach(function(k){ if (k.mark) markedN++; });
@@ -4013,10 +4032,13 @@ function renderKk(c){
     if (cur && kkCurrent !== cur.id){ kkCurrent = cur.id; kkShowing = false; }
   }
   if (!kkMode || !cur){
-    if (kkMode && !cur) toast(kkRequeue ? "Runde geschafft – alles sitzt!" : (kkAltRound ? "Alle Altklausur-Fragen durchgegangen!" : (kkHardRound ? "Schwerste Karten durchgearbeitet – stark!" : (kkMarkRound ? "Alle markierten Karten durchgegangen!" : "Alle Karten einmal durchgegangen!"))));
+    if (kkMode && !cur) toast(kkRequeue ? (kkNewRound ? "Alle neuen Karten einsortiert – stark!" : "Runde geschafft – alles sitzt!") : (kkAltRound ? "Alle Altklausur-Fragen durchgegangen!" : (kkHardRound ? "Schwerste Karten durchgearbeitet – stark!" : (kkMarkRound ? "Alle markierten Karten durchgegangen!" : "Alle Karten einmal durchgegangen!"))));
+    if (kkMode && !cur && kkAllRound && fachId) kkPosSet(fachId, 0, 0);
     var wasAlt = kkMode && kkAltRound;
     kkMode = false;
     kkAltRound = false;
+    kkNewRound = false;
+    kkAllRound = false;
     $("kk-practice").hidden = true;
     $("kk-ctl").hidden = !!kqCards.length;
     if (wasAlt){ var cA = courseById(fachId); if (cA){ renderKk(cA); } }
@@ -4064,6 +4086,7 @@ function rateKk(rating){
     db.doc("settings/kkhist").set(kkHistDoc).catch(function(){});
   }
   if (kkQueue[0] === k.id) kkQueue.shift();
+  kkSavePos();
   kkBack.push(k.id);
   if (kkBack.length > 50) kkBack.shift();
   if (kkRequeue){
@@ -4102,6 +4125,8 @@ function kkStartLearn(){
   kkMarkRound = false;
   kkHardRound = false;
   kkAltRound = false;
+  kkNewRound = false;
+  kkAllRound = false;
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = true;
@@ -4111,13 +4136,36 @@ function kkStartLearn(){
   if (c) renderKk(c);
 }
 $("kk-start").addEventListener("click", kkStartLearn);
-$("kk-shuffle").addEventListener("click", function(){
-  var pool = kqShuffle(kkPoolFor(fachId).slice());
+$("kk-new").addEventListener("click", function(){
+  var pool = kkPoolFor(fachId).filter(function(k){ return !k.rating; }).sort(kkStableOrder);
+  if (!pool.length){ toast("Keine neuen Karten – alle Karten dieses Fachs sind schon bewertet."); return; }
   kkQueue = pool.map(function(k){ return k.id; });
   kkTotal = kkQueue.length;
   kkMarkRound = false;
   kkHardRound = false;
   kkAltRound = false;
+  kkAllRound = false;
+  kkNewRound = true;
+  kkEasyCnt = {};
+  kkBack = [];
+  kkRequeue = true;
+  kkMode = true;
+  kkCurrent = null; kkShowing = false;
+  var c = courseById(fachId);
+  if (c) renderKk(c);
+});
+$("kk-shuffle").addEventListener("click", function(){
+  var pool = kkPoolFor(fachId).slice().sort(kkStableOrder);
+  if (!pool.length) return;
+  var pos = kkPosGet(fachId);
+  var start = (pos && pos.done > 0 && pos.done < pool.length) ? pos.done : 0;
+  kkQueue = pool.slice(start).map(function(k){ return k.id; });
+  kkTotal = pool.length;
+  kkMarkRound = false;
+  kkHardRound = false;
+  kkAltRound = false;
+  kkNewRound = false;
+  kkAllRound = true;
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = false;
@@ -4125,6 +4173,14 @@ $("kk-shuffle").addEventListener("click", function(){
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
   if (c) renderKk(c);
+  if (start) toast("Weiter bei Karte " + (start + 1) + " von " + pool.length + ".", { label: "Von vorn", fn: function(){
+    kkPosSet(fachId, 0, 0);
+    kkQueue = pool.map(function(k){ return k.id; });
+    kkBack = [];
+    kkCurrent = null; kkShowing = false;
+    var c2 = courseById(fachId);
+    if (c2) renderKk(c2);
+  }});
 });
 $("kk-skip").addEventListener("click", function(){
   if (!kkMode || kkQueue.length <= 1 || !kkCurrent) return;
@@ -4143,6 +4199,7 @@ $("kk-prev").addEventListener("click", function(){
   var pid = kkBack.pop();
   kkQueue = kkQueue.filter(function(x){ return x !== pid; });
   kkQueue.unshift(pid);
+  kkSavePos();
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
   if (c) renderKk(c);
@@ -4162,7 +4219,7 @@ $("kk-practice").addEventListener("click", function(ev){
   if (c) renderKk(c);
   flipEl($("kk-practice"));
 });
-$("kk-stopx").addEventListener("click", function(){ kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = []; var c = courseById(fachId); if (c) renderKk(c); });
+$("kk-stopx").addEventListener("click", function(){ kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = []; var c = courseById(fachId); if (c) renderKk(c); });
 $("kr-hard").addEventListener("click", function(){ rateKk("hard"); });
 $("kr-mid").addEventListener("click", function(){ rateKk("mid"); });
 $("kr-easy").addEventListener("click", function(){ rateKk("easy"); });
@@ -4209,6 +4266,8 @@ $("kk-marked").addEventListener("click", function(){
   kkMarkRound = true;
   kkHardRound = false;
   kkAltRound = false;
+  kkNewRound = false;
+  kkAllRound = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
@@ -4220,7 +4279,7 @@ $("kk-delall").addEventListener("click", function(){
     var my = kkPoolFor(fachId);
     if (!my.length){ toast("Keine Karteikarten vorhanden."); return; }
     var bodies = my.map(function(k){ return { id: k.id, body: rawBody("cards", k.id) }; });
-    kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
+    kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
     kqCards = [];
     var kqb2 = $("kk-quiz-box"); if (kqb2) kqb2.hidden = true;
     var chain = Promise.resolve(), ok = 0;
@@ -4882,6 +4941,8 @@ $("kk-hard").addEventListener("click", function(){
   kkMarkRound = false;
   kkHardRound = true;
   kkAltRound = false;
+  kkNewRound = false;
+  kkAllRound = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
