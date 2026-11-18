@@ -401,7 +401,7 @@ div[data-block] form.card{margin-bottom:14px}
   summary{padding:4px 0}
   button.ghost{padding:8px 14px}
   .paltab{padding:7px 15px}
-  #kk-prev,#kk-skip,#kk-speak,#kk-mark,#kk-delcur,#vok-speak{padding:8px 14px !important}
+  #kk-prev,#kk-skip,#kk-speak,#kk-auto,#kk-mark,#kk-delcur,#vok-speak{padding:8px 14px !important}
 }
 /* v46: Feinschliff */
 html{scroll-behavior:smooth}
@@ -416,6 +416,7 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
 .gcal-btn{text-decoration:none; line-height:1.4; font-weight:700}
 .item-edit{flex:1 1 100%; display:grid; gap:9px; padding:2px 0}
 .item-edit .frow > label.f{flex:1 1 140px}
+.kkst{border:1px solid currentColor; border-radius:999px; padding:0 7px; font-size:11px; white-space:nowrap}
 @media (pointer: coarse){ .editb, .gcal-btn{padding:7px 10px} }
 @media (max-width:760px){
   #tabbar button{border-radius:12px}
@@ -623,6 +624,7 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
       </div>
       <div class="frow" style="justify-content:center; gap:8px">
         <button type="button" class="ghost" id="kk-speak" style="flex:none; padding:4px 14px; font-size:13px">🔊 Vorlesen</button>
+        <button type="button" class="ghost" id="kk-auto" style="flex:none; padding:4px 14px; font-size:13px">▶ Auto-Vorlesen</button>
         <button type="button" class="ghost" id="kk-mark" style="flex:none; padding:4px 14px; font-size:13px">☆ Markieren</button>
         <button type="button" class="ghost" id="kk-delcur" style="flex:none; padding:4px 14px; font-size:13px">Löschen</button>
       </div>
@@ -634,8 +636,18 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
       </div>
       <button type="button" class="ghost" id="kk-stopx" style="justify-self:center">Üben beenden</button>
     </div>
+    <div id="kk-wrongbox" style="display:grid; gap:8px; border:1px solid var(--border); border-radius:12px; padding:12px" hidden>
+      <div class="fh">Aus der letzten Runde noch nicht gekonnt</div>
+      <ul class="list" id="kk-wronglist" style="margin:0"></ul>
+      <div class="frow">
+        <button type="button" class="primary" id="kk-wrongredo" style="flex:none">Diese nochmal üben</button>
+        <button type="button" class="ghost" id="kk-wrongsave" style="flex:none">Als Datei speichern</button>
+        <button type="button" class="ghost" id="kk-wronghide" style="flex:none">Ausblenden</button>
+      </div>
+    </div>
     <p class="sub" id="kk-status" style="margin:0"></p>
     <div id="kk-prog" class="sub" style="margin:0" hidden></div>
+    <div id="kk-streak" class="sub" style="margin:0" hidden></div>
     <div class="pbar" id="kk-pbar" hidden><span id="kk-pfill"></span></div>
     <div class="frow" id="kk-ctl">
       <button type="button" class="primary" id="kk-start" style="flex:none">Lernen</button>
@@ -643,8 +655,14 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
       <button type="button" class="ghost" id="kk-shuffle" style="flex:none">Alle durchgehen</button>
       <button type="button" class="ghost" id="kk-marked" style="flex:none">Markierte üben</button>
       <button type="button" class="ghost" id="kk-hard" style="flex:none">Schwerste zuerst</button>
+      <button type="button" class="ghost" id="kk-mid" style="flex:none">Mittel üben</button>
       <button type="button" class="ghost" id="kk-quiz" style="flex:none">Quiz</button>
       <button type="button" class="ghost" id="kk-export" style="flex:none">Als Datei speichern</button>
+    </div>
+    <div class="frow" id="kk-vlrow" style="align-items:flex-end" hidden>
+      <label class="f" for="kk-vl-von" style="flex:0 1 110px">VL von <input type="number" id="kk-vl-von" min="1" max="99" step="1" placeholder="1"></label>
+      <label class="f" for="kk-vl-bis" style="flex:0 1 110px">VL bis <input type="number" id="kk-vl-bis" min="1" max="99" step="1" placeholder="12"></label>
+      <button type="button" class="ghost" id="kk-vlgo" style="flex:none">VL üben</button>
     </div>
     <form id="kk-add" autocomplete="off" style="display:grid; gap:10px">
       <label class="f" for="kk-qin">Frage <input type="text" id="kk-qin" maxlength="300" placeholder="z. B. Welche Zellen präsentieren Antigene über MHC-II?"></label>
@@ -653,13 +671,16 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
         <label class="f" for="kk-qen" style="flex:1">Frage auf Englisch (optional) <input type="text" id="kk-qen" maxlength="300"></label>
         <label class="f" for="kk-aen" style="flex:1">Antwort auf Englisch (optional) <input type="text" id="kk-aen" maxlength="1000"></label>
       </div>
-      <label style="display:flex; gap:8px; align-items:center; font-size:14px"><input type="checkbox" id="kk-altin" style="width:17px; height:17px"> Altklausur-Frage</label>
+      <div class="frow" style="align-items:center">
+        <label class="f" for="kk-vlin" style="flex:0 1 180px">VL-Nummer (optional) <input type="number" id="kk-vlin" min="1" max="99" step="1" placeholder="z. B. 7"></label>
+        <label style="display:flex; gap:8px; align-items:center; font-size:14px"><input type="checkbox" id="kk-altin" style="width:17px; height:17px"> Altklausur-Frage</label>
+      </div>
       <button class="primary" type="submit">Karte hinzufügen</button>
     </form>
     <details id="kk-imp-det">
       <summary style="cursor:pointer; font-weight:600">Karteikarten aus Datei importieren</summary>
       <div style="display:grid; gap:10px; margin-top:10px">
-        <p class="sub" style="margin:0">Textdatei (.txt oder .csv), eine Karte pro Zeile: <b>Frage;;Antwort</b> oder zweisprachig <b>Frage;;Antwort;;Question;;Answer</b>. Vorhandene Karten werden beim erneuten Import automatisch um die englische Übersetzung ergänzt. Alle importierten Karten stehen sofort zum Lernen bereit. Mit <b>;;ALT</b> am Zeilenende wird eine Karte als Altklausur-Frage einsortiert.</p>
+        <p class="sub" style="margin:0">Textdatei (.txt oder .csv), eine Karte pro Zeile: <b>Frage;;Antwort</b> oder zweisprachig <b>Frage;;Antwort;;Question;;Answer</b>. Vorhandene Karten werden beim erneuten Import automatisch um die englische Übersetzung ergänzt. Alle importierten Karten stehen sofort zum Lernen bereit. Mit <b>;;ALT</b> am Zeilenende wird eine Karte als Altklausur-Frage einsortiert, mit <b>;;VL7</b> ordnest du sie der Vorlesung 7 zu.</p>
         <label class="f" for="kk-file">Datei wählen <input type="file" id="kk-file" accept=".txt,.csv,text/plain,text/csv"></label>
         <p class="sub" id="kk-imp-status" style="margin:0"></p>
       </div>
@@ -988,11 +1009,12 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
   </div>
   <div class="card" style="display:grid; gap:11px; margin-bottom:24px">
     <div class="fh">Wochenziele</div>
-    <p class="sub" style="margin:0">Setze dir Ziele pro Woche – der Wochenrückblick auf der Startseite zeigt dann Fortschrittsbalken. Feld leer lassen = kein Ziel.</p>
+    <p class="sub" style="margin:0">Setze dir Ziele pro Woche (Karten: pro Tag) – der Wochenrückblick auf der Startseite zeigt dann Fortschrittsbalken. Feld leer lassen = kein Ziel.</p>
     <div class="frow">
       <label class="f" for="wg-fokus">Fokus-Stunden <input type="number" id="wg-fokus" min="1" max="80" step="0.5" placeholder="z. B. 10"></label>
       <label class="f" for="wg-blocks">Lernblöcke <input type="number" id="wg-blocks" min="1" max="50" step="1" placeholder="z. B. 5"></label>
       <label class="f" for="wg-vok">Vokabel-Tage <input type="number" id="wg-vok" min="1" max="7" step="1" placeholder="z. B. 7"></label>
+      <label class="f" for="wg-cards">Karten/Tag <input type="number" id="wg-cards" min="1" max="500" step="1" placeholder="z. B. 20"></label>
     </div>
     <button type="button" class="ghost" id="wg-save">Wochenziele speichern</button>
   </div>
@@ -1216,7 +1238,7 @@ var VOCAB = [
 ];
 var VOK_IV = [1, 3, 7, 14, 30, 60];
 var vocab = [], vokCurrent = null, vokShowing = false, vokPractice = [], vokEndless = false, vokStats = {};
-var cards = [], customVocab = {}, myVocabDoc = {}, zielDoc = {}, fokusDoc = {}, wgoalsDoc = {}, kkHistDoc = {}, cleanDoc = {}, probeDoc = {}, dekoDoc = {}, workNotesDoc = {};
+var cards = [], customVocab = {}, myVocabDoc = {}, zielDoc = {}, fokusDoc = {}, wgoalsDoc = {}, kkHistDoc = {}, kkStatsDoc = {}, cleanDoc = {}, probeDoc = {}, dekoDoc = {}, workNotesDoc = {};
 var now = new Date();
 var mCursor = new Date(now.getFullYear(), now.getMonth(), 1);
 var wCursor = startOfWeek(now);
@@ -1616,7 +1638,7 @@ function renderFachView(){
     $("ex-t2ab").value = ex.t2ab || "";
     $("ex-reg1").checked = !!ex.reg1;
     $("ex-reg2").checked = !!ex.reg2;
-    kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
+    kkMode = false; kkRoundFlags(); kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
     kqCards = []; var kqb = $("kk-quiz-box"); if (kqb) kqb.hidden = true;
     $("gr-note").value = c.grade > 0 ? c.grade : "";
     $("gr-ects").value = c.ects > 0 ? c.ects : "";
@@ -2554,6 +2576,7 @@ function renderDesignView(){
     $("wg-fokus").value = wgoalsDoc.fokusH > 0 ? wgoalsDoc.fokusH : "";
     $("wg-blocks").value = wgoalsDoc.blocks > 0 ? wgoalsDoc.blocks : "";
     $("wg-vok").value = wgoalsDoc.vokDays > 0 ? wgoalsDoc.vokDays : "";
+    $("wg-cards").value = wgoalsDoc.cardsDay > 0 ? wgoalsDoc.cardsDay : "";
   }
   var gset = {};
   courses.forEach(function(c){ gset[c.group || ""] = 1; });
@@ -3556,7 +3579,7 @@ function commitNote(inp){
 $("wg-save").addEventListener("click", function(){
   if (needDb()) return;
   function numOf(id, mx){ var v = parseFloat(String($(id).value).replace(",", ".")); return (v > 0 && v <= mx) ? v : 0; }
-  wgoalsDoc = { fokusH: numOf("wg-fokus", 80), blocks: numOf("wg-blocks", 50), vokDays: Math.round(numOf("wg-vok", 7)) };
+  wgoalsDoc = { fokusH: numOf("wg-fokus", 80), blocks: numOf("wg-blocks", 50), vokDays: Math.round(numOf("wg-vok", 7)), cardsDay: Math.round(numOf("wg-cards", 500)) };
   db.doc("settings/wgoals").set(wgoalsDoc)
     .then(function(){ toast("Wochenziele gespeichert."); })
     .catch(function(e){ toast("Speichern fehlgeschlagen: " + failMsg(e)); });
@@ -3566,7 +3589,7 @@ $("kk-export").addEventListener("click", function(){
   var my = kkCardsFor(fachId);
   if (!c || !my.length){ toast("Keine Karten zum Speichern."); return; }
   var enc = function(s2){ return String(s2 || "").replace(/\r?\n/g, "\\n").replace(/[ \t]+/g, " "); };
-  var txt = my.map(function(k){ var ln = enc(k.q) + ";;" + enc(k.a); if (k.qe || k.ae || k.alt) ln += ";;" + enc(k.qe) + ";;" + enc(k.ae); if (k.alt) ln += ";;ALT"; return ln; }).join("\n");
+  var txt = my.map(function(k){ var ln = enc(k.q) + ";;" + enc(k.a); if (k.qe || k.ae || k.alt) ln += ";;" + enc(k.qe) + ";;" + enc(k.ae); if (k.alt) ln += ";;ALT"; if (k.vl) ln += ";;VL" + k.vl; return ln; }).join("\n");
   saveFile("Karteikarten " + c.name.replace(/[\\\/:*?"<>|]/g, "-") + ".txt", txt, "Karten gespeichert – zum Teilen einfach per Import einlesen lassen.");
 });
 
@@ -3636,7 +3659,7 @@ $("kq-stop").addEventListener("click", function(){
 $("kk-quiz").addEventListener("click", function(){
   var my = kkPoolFor(fachId);
   if (my.length < 4){ toast("Für das Quiz brauchst du mindestens 4 Karten in diesem Fach."); return; }
-  kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
+  kkMode = false; kkRoundFlags(); kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
   kqCards = kqShuffle(my.slice()).slice(0, 20);
   kqIdx = 0; kqScore = 0;
   renderQuiz();
@@ -3656,11 +3679,8 @@ function kkStartAlt(){
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = false;
-  kkMarkRound = false;
-  kkHardRound = false;
+  kkRoundFlags();
   kkAltRound = true;
-  kkNewRound = false;
-  kkAllRound = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
@@ -3852,15 +3872,18 @@ function pickVoice(lang){
   cand.sort(function(a, b){ return rank(b) - rank(a); });
   return cand[0];
 }
+function speakClean(txt, lang){
+  var pre = String(lang || "en").slice(0, 2).toLowerCase();
+  return String(txt || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s*\/\s*/g, pre === "de" ? " oder " : " or ")
+    .replace(/\s+/g, " ").trim();
+}
 function speak(txt, lang, keep){
   if (!("speechSynthesis" in window)){ if (!keep) toast("Sprachausgabe wird von diesem Browser nicht unterstützt."); return; }
   try {
     if (!keep) window.speechSynthesis.cancel();
-    var pre = String(lang || "en").slice(0, 2).toLowerCase();
-    var clean = String(txt || "")
-      .replace(/\([^)]*\)/g, " ")
-      .replace(/\s*\/\s*/g, pre === "de" ? " oder " : " or ")
-      .replace(/\s+/g, " ").trim();
+    var clean = speakClean(txt, lang);
     if (!clean) return;
     var u = new SpeechSynthesisUtterance(clean);
     u.lang = lang || "en-US";
@@ -3884,6 +3907,71 @@ $("kk-speak").addEventListener("click", function(){
   if (!k) return;
   speak(kkQ(k), (kkLang === "en" && k.qe) ? "en-US" : "de-DE");
   if (kkShowing) speak(kkA(k), (kkLang === "en" && k.ae) ? "en-US" : "de-DE", true);
+});
+/* Auto-Vorlesen: Frage -> Pause -> Antwort -> nächste Karte, bis gestoppt wird */
+var kkAuto = false, kkAutoTimer = null, kkAutoSeq = 0;
+function kkAutoStop(){
+  if (!kkAuto) return;
+  kkAuto = false;
+  kkAutoSeq++;
+  if (kkAutoTimer){ clearTimeout(kkAutoTimer); kkAutoTimer = null; }
+  try { window.speechSynthesis.cancel(); } catch(e){}
+  var b = $("kk-auto");
+  if (b) b.textContent = "▶ Auto-Vorlesen";
+}
+function kkSay(txt, lang, cb){
+  var seq = kkAutoSeq;
+  try {
+    window.speechSynthesis.cancel();
+    var clean = speakClean(txt, lang);
+    if (!clean){ cb(); return; }
+    var u = new SpeechSynthesisUtterance(clean);
+    u.lang = lang;
+    var v = pickVoice(lang);
+    if (v){ u.voice = v; u.lang = v.lang || lang; }
+    u.rate = 0.92;
+    var done = false;
+    var fin = function(){ if (done || seq !== kkAutoSeq) return; done = true; cb(); };
+    u.onend = fin;
+    u.onerror = fin;
+    window.speechSynthesis.speak(u);
+    kkAutoTimer = setTimeout(fin, 15000 + clean.length * 120);
+  } catch(e){ cb(); }
+}
+function kkAutoStep(){
+  if (!kkAuto || !kkMode || view !== "fach" || !kkCurrent){ kkAutoStop(); return; }
+  var seq = kkAutoSeq;
+  var k = findIn(cards, kkCurrent);
+  if (!k){ kkAutoStop(); return; }
+  kkSay(kkQ(k), (kkLang === "en" && k.qe) ? "en-US" : "de-DE", function(){
+    kkAutoTimer = setTimeout(function(){
+      if (!kkAuto || seq !== kkAutoSeq) return;
+      if (kkCurrent !== k.id){ kkAutoStep(); return; }
+      if (!kkShowing){
+        kkShowing = true;
+        var c = courseById(fachId);
+        if (c) renderKk(c);
+      }
+      kkSay(kkA(k), (kkLang === "en" && k.ae) ? "en-US" : "de-DE", function(){
+        kkAutoTimer = setTimeout(function(){
+          if (!kkAuto || seq !== kkAutoSeq) return;
+          if (kkCurrent === k.id){
+            if (kkQueue.length > 1) kkAdvance();
+            else { kkShowing = false; var c2 = courseById(fachId); if (c2) renderKk(c2); }
+          }
+          kkAutoTimer = setTimeout(function(){ if (kkAuto && seq === kkAutoSeq) kkAutoStep(); }, 600);
+        }, 1600);
+      });
+    }, 1100);
+  });
+}
+$("kk-auto").addEventListener("click", function(){
+  if (kkAuto){ kkAutoStop(); return; }
+  if (!("speechSynthesis" in window)){ toast("Sprachausgabe wird von diesem Browser nicht unterstützt."); return; }
+  if (!kkMode || !kkCurrent){ toast("Starte zuerst eine Übungs-Runde – dann liest Auto-Vorlesen jede Karte vor."); return; }
+  kkAuto = true;
+  $("kk-auto").textContent = "⏸ Auto-Vorlesen stoppen";
+  kkAutoStep();
 });
 function fmtKB(n){ return n > 900000 ? ((Math.round(n / 104857.6) / 10).toLocaleString("de-DE") + " MB") : (Math.round(n / 1024) + " kB"); }
 function autoSweep(){
@@ -3913,24 +4001,37 @@ setTimeout(autoSweep, 4000);
 setTimeout(autoSweep, 25000);
 
 /* ---- Karteikarten pro Fach ---- */
-var kkMode = false, kkCurrent = null, kkShowing = false, kkQueue = [], kkEasyCnt = {}, kkRequeue = true, kkTotal = 0, kkMarkRound = false, kkHardRound = false, kkAltRound = false, kkNewRound = false, kkAllRound = false, kkBack = [];
+var kkMode = false, kkCurrent = null, kkShowing = false, kkQueue = [], kkEasyCnt = {}, kkRequeue = true, kkTotal = 0, kkMarkRound = false, kkHardRound = false, kkAltRound = false, kkNewRound = false, kkAllRound = false, kkMidRound = false, kkVlRound = false, kkBack = [], kkWrong = [], kkWrongLast = null;
+function kkRoundFlags(){
+  kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkMidRound = false; kkVlRound = false;
+  kkWrong = [];
+  kkAutoStop();
+}
+var kkSeenCur = [];
 function kkStableOrder(a, b){ return (a.createdAt || 0) - (b.createdAt || 0) || (String(a.id) < String(b.id) ? -1 : 1); }
 function kkPosAll(){ try { var o = JSON.parse(localStorage.getItem("uni-planer.kkpos") || "{}"); return (o && typeof o === "object") ? o : {}; } catch(e){ return {}; } }
-function kkPosGet(cid){ return kkPosAll()[cid] || null; }
-function kkPosSet(cid, done, total){
+function kkSeenGet(cid){ var e = kkPosAll()[cid]; return (e && Array.isArray(e.seen)) ? e.seen : []; }
+function kkSeenSave(cid, seen){
   try {
     var o = kkPosAll();
-    if (done > 0 && done < total) o[cid] = { done: done, total: total };
+    if (loadedColls.courses) Object.keys(o).forEach(function(c2){ if (!courseById(c2)) delete o[c2]; });
+    if (seen && seen.length) o[cid] = { seen: seen };
     else delete o[cid];
     localStorage.setItem("uni-planer.kkpos", JSON.stringify(o));
   } catch(e){}
 }
-function kkSavePos(){ if (kkAllRound && fachId) kkPosSet(fachId, Math.max(0, kkTotal - kkQueue.length), kkTotal); }
 function kkCardsFor(cid){ return cards.filter(function(k){ return k.courseId === cid; }); }
 function kkPoolFor(cid){ return cards.filter(function(k){ return k.courseId === cid && !k.alt; }); }
 function kkDueList(cid){
   var tIso = iso(today0());
   return kkPoolFor(cid).filter(function(k){ return !k.rating || !k.due || k.due <= tIso; });
+}
+function kkStatusTag(k){
+  var s = k.rating === "easy" ? ["Kann ich", "var(--ok)"]
+    : k.rating === "mid" ? ["Mittel", "var(--warn)"]
+    : k.rating === "hard" ? ["Noch nicht", "var(--danger)"]
+    : ["Neu", "var(--accent)"];
+  return '<span class="kkst" style="color:' + s[1] + '">' + s[0] + '</span>';
 }
 function renderKk(c){
   if (!$("kk-status")) return;
@@ -3941,16 +4042,16 @@ function renderKk(c){
   $("kk-status").textContent = (kkMode && !kkAltRound)
     ? (kkRequeue
       ? (kkNewRound ? "Neue Karten: noch " : "Lern-Runde: noch ") + kkQueue.length + " Karten – „Kann ich noch nicht“ kommt gleich wieder, „Kann ich“ später nochmal."
-      : (kkHardRound ? "Schwerste zuerst: noch " : (kkMarkRound ? "Markierte Karten: noch " : "Durchgehen: noch ")) + kkQueue.length + " von " + kkTotal + " Karten – jede kommt genau einmal dran." + (kkAllRound ? " Feste Reihenfolge – dein Stand wird gemerkt." : ""))
+      : (kkHardRound ? "Schwerste zuerst: noch " : (kkMidRound ? "Mittel-Karten: noch " : (kkVlRound ? "VL-Runde: noch " : (kkMarkRound ? "Markierte Karten: noch " : "Durchgehen: noch ")))) + kkQueue.length + " von " + kkTotal + " Karten – jede kommt genau einmal dran." + (kkAllRound ? " Feste Reihenfolge – dein Stand wird gemerkt." : ""))
     : (my.length
       ? my.length + (my.length === 1 ? " Karte" : " Karten") + " · " + (due.length ? due.length + " zum Lernen offen" : "für heute alles wiederholt")
       : "Lege Frage-Antwort-Karten zu diesem Fach an – sie kommen im gleichen Wiederholungs-Rhythmus dran wie deine Vokabeln.");
   $("kk-start").textContent = due.length ? "Lernen (" + due.length + " offen)" : "Extra-Runde lernen";
   $("kk-start").disabled = !my.length;
-  var newN = 0;
-  my.forEach(function(k){ if (!k.rating) newN++; });
-  $("kk-new").textContent = newN ? "Neue Karten (" + newN + ")" : "Neue Karten";
-  $("kk-new").disabled = !newN;
+  var kc = { easy: 0, mid: 0, hard: 0, neu: 0 };
+  my.forEach(function(k){ if (kc[k.rating] !== undefined) kc[k.rating]++; else kc.neu++; });
+  $("kk-new").textContent = kc.neu ? "Neue Karten (" + kc.neu + ")" : "Neue Karten";
+  $("kk-new").disabled = !kc.neu;
   $("kk-shuffle").disabled = !my.length;
   var markedN = 0;
   my.forEach(function(k){ if (k.mark) markedN++; });
@@ -3960,6 +4061,8 @@ function renderKk(c){
   my.forEach(function(k){ if ((k.fails || 0) > 0) hardN++; });
   $("kk-hard").textContent = hardN ? "Schwerste zuerst (" + Math.min(hardN, 20) + ")" : "Schwerste zuerst";
   $("kk-hard").disabled = !hardN;
+  $("kk-mid").textContent = kc.mid ? "Mittel üben (" + kc.mid + ")" : "Mittel üben";
+  $("kk-mid").disabled = !kc.mid;
   $("kk-quiz").disabled = my.length < 4;
   $("kk-alt").textContent = altList.length ? "Üben (" + altList.length + ")" : "Üben";
   $("kk-alt").disabled = !altList.length;
@@ -3971,8 +4074,6 @@ function renderKk(c){
     : (altList.length
       ? altList.length + (altList.length === 1 ? " Altklausur-Frage" : " Altklausur-Fragen") + " – eigene Sammlung, getrennt von den Karteikarten."
       : "Noch keine Altklausur-Fragen – unten eine Datei importieren oder beim Karten-Anlegen „Altklausur-Frage“ anhaken.");
-  var kc = { easy: 0, mid: 0, hard: 0, neu: 0 };
-  my.forEach(function(k){ if (kc[k.rating] !== undefined) kc[k.rating]++; else kc.neu++; });
   $("kk-pbar").hidden = !my.length;
   $("kk-prog").hidden = !my.length;
   if (my.length){
@@ -3990,10 +4091,19 @@ function renderKk(c){
     if (baseVal !== null && kc.easy > baseVal) kdelta = " · +" + (kc.easy - baseVal) + " diese Woche";
     $("kk-prog").textContent = kc.easy + " von " + my.length + " sitzen (" + kpct + " %) · " + kc.mid + " mittel · " + kc.hard + " noch nicht · " + kc.neu + " neu" + kdelta;
   }
+  var ksEl = $("kk-streak");
+  if (ksEl){
+    var ksDays = (kkStatsDoc && kkStatsDoc.days) || {};
+    var todayN = ksDays[iso(today0())] || 0;
+    var goalN = (wgoalsDoc && wgoalsDoc.cardsDay > 0) ? wgoalsDoc.cardsDay : 0;
+    var strk = (kkStatsDoc && (kkStatsDoc.lastDay === iso(today0()) || kkStatsDoc.lastDay === iso(addDays(today0(), -1)))) ? (kkStatsDoc.streak || 0) : 0;
+    ksEl.hidden = !todayN && !goalN && strk < 2;
+    ksEl.textContent = "Heute geübt: " + todayN + (goalN ? " von " + goalN : "") + " Karten" + (goalN && todayN >= goalN ? " ✓ Tagesziel geschafft!" : "") + (strk > 1 ? " · Serie: " + strk + " Tage" : "");
+  }
   $("kk-list-sum").textContent = "Alle Karten · " + my.length;
   $("kk-list").innerHTML = my.slice().sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); }).map(function(k){
     return '<li class="todo" data-id="' + esc(k.id) + '" data-coll="cards">'
-      + '<div class="main-c"><div class="t">' + (k.alt ? "🎓 " : "") + (k.mark ? "★ " : "") + esc(kkQ(k)) + '</div><div class="meta">' + (k.alt ? '<span>Altklausur ·</span>' : '') + '<span>' + esc(kkA(k)) + '</span>'
+      + '<div class="main-c"><div class="t">' + (k.alt ? "🎓 " : "") + (k.mark ? "★ " : "") + esc(kkQ(k)) + '</div><div class="meta">' + kkStatusTag(k) + (k.vl ? '<span>VL ' + k.vl + ' ·</span>' : '') + (k.alt ? '<span>Altklausur ·</span>' : '') + '<span>' + esc(kkA(k)) + '</span>'
       + (k.due && k.rating ? '<span>· wieder am ' + fmtShort(k.due) + '</span>' : '')
       + '</div></div><button type="button" class="del" data-coll="cards">Löschen</button></li>';
   }).join("");
@@ -4003,10 +4113,20 @@ function renderKk(c){
     $("altk-delall").disabled = !altList.length;
     $("altk-list").innerHTML = altList.slice().sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); }).map(function(k){
       return '<li class="todo" data-id="' + esc(k.id) + '" data-coll="cards">'
-        + '<div class="main-c"><div class="t">' + (k.mark ? "★ " : "") + esc(kkQ(k)) + '</div><div class="meta"><span>' + esc(kkA(k)) + '</span>'
+        + '<div class="main-c"><div class="t">' + (k.mark ? "★ " : "") + esc(kkQ(k)) + '</div><div class="meta">' + kkStatusTag(k) + '<span>' + esc(kkA(k)) + '</span>'
         + (k.due && k.rating ? '<span>· wieder am ' + fmtShort(k.due) + '</span>' : '')
         + '</div></div><button type="button" class="del" data-coll="cards">Löschen</button></li>';
     }).join("");
+  }
+  var wb = $("kk-wrongbox");
+  if (wb){
+    var wl = (kkWrongLast && kkWrongLast.cid === c.id) ? kkWrongLast.ids.map(function(id2){ return findIn(cards, id2); }).filter(function(x){ return !!x; }) : [];
+    wb.hidden = kkMode || !wl.length;
+    if (!wb.hidden){
+      $("kk-wronglist").innerHTML = wl.map(function(k){
+        return '<li class="todo"><div class="main-c"><div class="t">' + esc(kkQ(k)) + '</div><div class="meta"><span>' + esc(kkA(k)) + '</span></div></div></li>';
+      }).join("");
+    }
   }
   var busyKk = (kkMode && !kkAltRound) || !!kqCards.length;
   var altBusy = kkMode && kkAltRound;
@@ -4021,6 +4141,8 @@ function renderKk(c){
     else if (!altBusy && cardsBox && prEl.parentNode !== cardsBox) cardsBox.insertBefore(prEl, $("kk-status"));
   }
   $("kk-add").hidden = busyKk;
+  var vlr = $("kk-vlrow");
+  if (vlr) vlr.hidden = busyKk || !my.some(function(k){ return k.vl > 0; });
   var kImp = $("kk-imp-det"); if (kImp) kImp.hidden = busyKk;
   var kLst = $("kk-list-det"); if (kLst) kLst.hidden = busyKk;
   var cur = null;
@@ -4032,16 +4154,16 @@ function renderKk(c){
     if (cur && kkCurrent !== cur.id){ kkCurrent = cur.id; kkShowing = false; }
   }
   if (!kkMode || !cur){
-    if (kkMode && !cur) toast(kkRequeue ? (kkNewRound ? "Alle neuen Karten einsortiert – stark!" : "Runde geschafft – alles sitzt!") : (kkAltRound ? "Alle Altklausur-Fragen durchgegangen!" : (kkHardRound ? "Schwerste Karten durchgearbeitet – stark!" : (kkMarkRound ? "Alle markierten Karten durchgegangen!" : "Alle Karten einmal durchgegangen!"))));
-    if (kkMode && !cur && kkAllRound && fachId) kkPosSet(fachId, 0, 0);
+    if (kkMode && !cur) toast(kkRequeue ? (kkNewRound ? "Alle neuen Karten einsortiert – stark!" : "Runde geschafft – alles sitzt!") : (kkAltRound ? "Alle Altklausur-Fragen durchgegangen!" : (kkHardRound ? "Schwerste Karten durchgearbeitet – stark!" : (kkMarkRound ? "Alle markierten Karten durchgegangen!" : (kkMidRound ? "Alle Mittel-Karten durchgegangen!" : (kkVlRound ? "VL-Runde geschafft!" : "Alle Karten einmal durchgegangen!"))))));
+    if (kkMode && !cur && kkAllRound && fachId){ kkSeenCur = []; kkSeenSave(fachId, []); }
+    var hadWrong = kkMode && !cur && kkWrong.length && fachId;
+    if (hadWrong) kkWrongLast = { cid: fachId, ids: kkWrong.slice() };
     var wasAlt = kkMode && kkAltRound;
     kkMode = false;
-    kkAltRound = false;
-    kkNewRound = false;
-    kkAllRound = false;
+    kkRoundFlags();
     $("kk-practice").hidden = true;
     $("kk-ctl").hidden = !!kqCards.length;
-    if (wasAlt){ var cA = courseById(fachId); if (cA){ renderKk(cA); } }
+    if (wasAlt || hadWrong){ var cA = courseById(fachId); if (cA){ renderKk(cA); } }
     return;
   }
   $("kk-practice").hidden = false;
@@ -4049,7 +4171,7 @@ function renderKk(c){
   $("kk-prev").disabled = !kkBack.length;
   $("kk-skip").disabled = kkQueue.length <= 1;
   var tIso = iso(today0());
-  $("kk-kind").textContent = (kkAltRound ? "Altklausur-Frage · " : "") + (!cur.rating ? "Neue Karte" : (cur.lastDay === tIso && cur.rating === "hard" ? "Gleich nochmal" : (cur.due && cur.due <= tIso ? "Wiederholung" : "Nochmal zur Sicherheit")));
+  $("kk-kind").textContent = ((kkAltRound || cur.alt) ? "Altklausur-Frage · " : "") + (!cur.rating ? "Neue Karte" : (cur.lastDay === tIso && cur.rating === "hard" ? "Gleich nochmal" : (cur.due && cur.due <= tIso ? "Wiederholung" : "Nochmal zur Sicherheit")));
   $("kk-q").textContent = kkQ(cur);
   $("kk-a").textContent = kkA(cur);
   $("kk-mark").textContent = cur.mark ? "★ Markiert" : "☆ Markieren";
@@ -4071,6 +4193,8 @@ function rateKk(rating){
   if (extra && rating === "easy"){ level = k.level || 0; nextDue = k.due; }
   if (extra && rating === "mid" && k.due < nextDue) nextDue = k.due;
   var patch = { level: level, rating: rating, due: nextDue, lastDay: tIso, seenAt: Date.now() };
+  if (rating === "hard" && kkWrong.indexOf(k.id) < 0) kkWrong.push(k.id);
+  else if (rating === "easy" && kkWrong.indexOf(k.id) >= 0) kkWrong.splice(kkWrong.indexOf(k.id), 1);
   if (rating === "hard") patch.fails = (k.fails || 0) + 1;
   else if (rating === "easy" && k.fails > 0) patch.fails = k.fails - 1;
   Object.keys(patch).forEach(function(f){ k[f] = patch[f]; });
@@ -4084,9 +4208,22 @@ function rateKk(rating){
     Object.keys(hd).forEach(function(hk2){ if ((hk2.split("|")[1] || "") < hcut) delete hd[hk2]; });
     kkHistDoc = { days: hd };
     db.doc("settings/kkhist").set(kkHistDoc).catch(function(){});
+    if (!sameDay){
+      var ks = (kkStatsDoc && typeof kkStatsDoc === "object") ? kkStatsDoc : {};
+      var ksd = (ks.days && typeof ks.days === "object") ? ks.days : {};
+      ksd[tIso] = (ksd[tIso] || 0) + 1;
+      var kscut = iso(addDays(today0(), -90));
+      Object.keys(ksd).forEach(function(dk){ if (dk < kscut) delete ksd[dk]; });
+      var ksy = iso(addDays(today0(), -1));
+      kkStatsDoc = { lastDay: tIso, streak: ks.lastDay === tIso ? (ks.streak || 1) : (ks.lastDay === ksy ? (ks.streak || 0) + 1 : 1), days: ksd };
+      db.doc("settings/kkstats").set(kkStatsDoc).catch(function(){});
+    }
   }
   if (kkQueue[0] === k.id) kkQueue.shift();
-  kkSavePos();
+  if (kkAllRound){
+    if (kkSeenCur.indexOf(k.id) < 0) kkSeenCur.push(k.id);
+    kkSeenSave(fachId, kkSeenCur);
+  }
   kkBack.push(k.id);
   if (kkBack.length > 50) kkBack.shift();
   if (kkRequeue){
@@ -4109,8 +4246,8 @@ $("kk-add").addEventListener("submit", function(ev){
   if (needDb() || !fachId) return;
   var q = $("kk-qin").value.trim(), a = $("kk-ain").value.trim();
   if (!q || !a){ toast("Bitte Frage und Antwort eintragen."); return; }
-  addDoc("cards", { courseId: fachId, q: q, a: a, qe: $("kk-qen").value.trim(), ae: $("kk-aen").value.trim(), alt: $("kk-altin").checked, level: 0, rating: "", due: iso(today0()), lastDay: "", seenAt: 0, createdAt: Date.now() }, function(){
-    $("kk-qin").value = ""; $("kk-ain").value = ""; $("kk-qen").value = ""; $("kk-aen").value = ""; $("kk-altin").checked = false; $("kk-qin").focus();
+  addDoc("cards", { courseId: fachId, q: q, a: a, qe: $("kk-qen").value.trim(), ae: $("kk-aen").value.trim(), alt: $("kk-altin").checked, vl: Math.max(0, Math.min(99, parseInt($("kk-vlin").value, 10) || 0)), level: 0, rating: "", due: iso(today0()), lastDay: "", seenAt: 0, createdAt: Date.now() }, function(){
+    $("kk-qin").value = ""; $("kk-ain").value = ""; $("kk-qen").value = ""; $("kk-aen").value = ""; $("kk-altin").checked = false; $("kk-vlin").value = ""; $("kk-qin").focus();
   });
 });
 function kkStartLearn(){
@@ -4122,11 +4259,7 @@ function kkStartLearn(){
   if (!pool.length) pool = kqShuffle(kkPoolFor(fachId).slice());
   kkQueue = pool.map(function(k){ return k.id; });
   kkTotal = kkQueue.length;
-  kkMarkRound = false;
-  kkHardRound = false;
-  kkAltRound = false;
-  kkNewRound = false;
-  kkAllRound = false;
+  kkRoundFlags();
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = true;
@@ -4137,14 +4270,11 @@ function kkStartLearn(){
 }
 $("kk-start").addEventListener("click", kkStartLearn);
 $("kk-new").addEventListener("click", function(){
-  var pool = kkPoolFor(fachId).filter(function(k){ return !k.rating; }).sort(kkStableOrder);
+  var pool = kkPoolFor(fachId).filter(function(k){ return k.rating !== "easy" && k.rating !== "mid" && k.rating !== "hard"; }).sort(kkStableOrder);
   if (!pool.length){ toast("Keine neuen Karten – alle Karten dieses Fachs sind schon bewertet."); return; }
   kkQueue = pool.map(function(k){ return k.id; });
   kkTotal = kkQueue.length;
-  kkMarkRound = false;
-  kkHardRound = false;
-  kkAltRound = false;
-  kkAllRound = false;
+  kkRoundFlags();
   kkNewRound = true;
   kkEasyCnt = {};
   kkBack = [];
@@ -4155,34 +4285,42 @@ $("kk-new").addEventListener("click", function(){
   if (c) renderKk(c);
 });
 $("kk-shuffle").addEventListener("click", function(){
-  var pool = kkPoolFor(fachId).slice().sort(kkStableOrder);
+  var cid0 = fachId;
+  var pool = kkPoolFor(cid0).slice().sort(kkStableOrder);
   if (!pool.length) return;
-  var pos = kkPosGet(fachId);
-  var start = (pos && pos.done > 0 && pos.done < pool.length) ? pos.done : 0;
-  kkQueue = pool.slice(start).map(function(k){ return k.id; });
+  var have = {};
+  pool.forEach(function(k){ have[k.id] = 1; });
+  kkSeenCur = kkSeenGet(cid0).filter(function(id){ return have[id]; });
+  var seenMap = {};
+  kkSeenCur.forEach(function(id){ seenMap[id] = 1; });
+  var open = pool.filter(function(k){ return !seenMap[k.id]; });
+  var resumed = kkSeenCur.length > 0 && open.length > 0;
+  if (!open.length){ kkSeenCur = []; kkSeenSave(cid0, []); open = pool; }
+  kkQueue = open.map(function(k){ return k.id; });
   kkTotal = pool.length;
-  kkMarkRound = false;
-  kkHardRound = false;
-  kkAltRound = false;
-  kkNewRound = false;
+  kkRoundFlags();
   kkAllRound = true;
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
-  var c = courseById(fachId);
+  var c = courseById(cid0);
   if (c) renderKk(c);
-  if (start) toast("Weiter bei Karte " + (start + 1) + " von " + pool.length + ".", { label: "Von vorn", fn: function(){
-    kkPosSet(fachId, 0, 0);
-    kkQueue = pool.map(function(k){ return k.id; });
+  if (resumed) toast("Weiter bei Karte " + (kkSeenCur.length + 1) + " von " + pool.length + ".", { label: "Von vorn", fn: function(){
+    if (!kkMode || !kkAllRound || fachId !== cid0) return;
+    kkSeenCur = [];
+    kkSeenSave(cid0, []);
+    var p2 = kkPoolFor(cid0).slice().sort(kkStableOrder);
+    kkQueue = p2.map(function(k){ return k.id; });
+    kkTotal = p2.length;
     kkBack = [];
     kkCurrent = null; kkShowing = false;
-    var c2 = courseById(fachId);
+    var c2 = courseById(cid0);
     if (c2) renderKk(c2);
   }});
 });
-$("kk-skip").addEventListener("click", function(){
+function kkAdvance(){
   if (!kkMode || kkQueue.length <= 1 || !kkCurrent) return;
   if (kkQueue[0] === kkCurrent){
     kkQueue.shift();
@@ -4193,13 +4331,18 @@ $("kk-skip").addEventListener("click", function(){
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
   if (c) renderKk(c);
-});
+}
+$("kk-skip").addEventListener("click", kkAdvance);
 $("kk-prev").addEventListener("click", function(){
   if (!kkMode || !kkBack.length) return;
   var pid = kkBack.pop();
   kkQueue = kkQueue.filter(function(x){ return x !== pid; });
   kkQueue.unshift(pid);
-  kkSavePos();
+  if (kkAllRound){
+    var six = kkSeenCur.indexOf(pid);
+    if (six >= 0) kkSeenCur.splice(six, 1);
+    kkSeenSave(fachId, kkSeenCur);
+  }
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
   if (c) renderKk(c);
@@ -4219,7 +4362,7 @@ $("kk-practice").addEventListener("click", function(ev){
   if (c) renderKk(c);
   flipEl($("kk-practice"));
 });
-$("kk-stopx").addEventListener("click", function(){ kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = []; var c = courseById(fachId); if (c) renderKk(c); });
+$("kk-stopx").addEventListener("click", function(){ if (kkMode && kkWrong.length && fachId) kkWrongLast = { cid: fachId, ids: kkWrong.slice() }; kkMode = false; kkRoundFlags(); kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = []; var c = courseById(fachId); if (c) renderKk(c); });
 $("kr-hard").addEventListener("click", function(){ rateKk("hard"); });
 $("kr-mid").addEventListener("click", function(){ rateKk("mid"); });
 $("kr-easy").addEventListener("click", function(){ rateKk("easy"); });
@@ -4263,11 +4406,8 @@ $("kk-marked").addEventListener("click", function(){
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = false;
+  kkRoundFlags();
   kkMarkRound = true;
-  kkHardRound = false;
-  kkAltRound = false;
-  kkNewRound = false;
-  kkAllRound = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
@@ -4279,7 +4419,7 @@ $("kk-delall").addEventListener("click", function(){
     var my = kkPoolFor(fachId);
     if (!my.length){ toast("Keine Karteikarten vorhanden."); return; }
     var bodies = my.map(function(k){ return { id: k.id, body: rawBody("cards", k.id) }; });
-    kkMode = false; kkMarkRound = false; kkHardRound = false; kkAltRound = false; kkNewRound = false; kkAllRound = false; kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
+    kkMode = false; kkRoundFlags(); kkCurrent = null; kkShowing = false; kkQueue = []; kkEasyCnt = {}; kkBack = [];
     kqCards = [];
     var kqb2 = $("kk-quiz-box"); if (kqb2) kqb2.hidden = true;
     var chain = Promise.resolve(), ok = 0;
@@ -4385,10 +4525,15 @@ function parseCardsFile(text){
   String(text).split(/\r?\n/).forEach(function(line){
     line = line.trim();
     if (!line) return;
-    var q = "", a = "", qe = "", ae = "", alt = false;
+    var q = "", a = "", qe = "", ae = "", alt = false, vl = 0;
     if (line.indexOf(";;") > 0){
       var parts = line.split(";;");
-      if (parts.length >= 3 && String(parts[parts.length - 1]).trim().toUpperCase() === "ALT"){ alt = true; parts.pop(); }
+      for (var pi = parts.length - 1; pi >= 2; pi--){
+        var pv = String(parts[pi]).trim().toUpperCase();
+        var vlm = /^VL\s*(\d{1,2})$/.exec(pv);
+        if (pv === "ALT"){ alt = true; parts.splice(pi, 1); }
+        else if (vlm){ vl = +vlm[1]; parts.splice(pi, 1); }
+      }
       q = parts[0]; a = parts[1] || ""; qe = parts[2] || ""; ae = parts[3] || "";
     } else {
       var i = line.indexOf("\t") > 0 ? line.indexOf("\t") : line.indexOf(";");
@@ -4396,7 +4541,7 @@ function parseCardsFile(text){
       q = line.slice(0, i); a = line.slice(i + 1);
     }
     q = q.trim(); a = a.trim().replace(/\\n/g, "\n"); qe = qe.trim().slice(0, 300); ae = ae.trim().slice(0, 1000).replace(/\\n/g, "\n");
-    if (q && a && q.length <= 300 && a.length <= 1000) out.push({ q: q, a: a, qe: qe, ae: ae, alt: alt });
+    if (q && a && q.length <= 300 && a.length <= 1000) out.push({ q: q, a: a, qe: qe, ae: ae, alt: alt, vl: vl });
   });
   return out;
 }
@@ -4429,7 +4574,8 @@ $(fileId).addEventListener("change", function(){
         if (p.qe && p.qe !== ex.qe) patch2.qe = p.qe;
         if (p.ae && p.ae !== ex.ae) patch2.ae = p.ae;
         if (p.alt && !ex.alt) patch2.alt = true;
-        if (patch2.qe || patch2.ae || patch2.alt) upd.push({ id: ex.id, patch: patch2 });
+        if (p.vl && p.vl !== ex.vl) patch2.vl = p.vl;
+        if (patch2.qe || patch2.ae || patch2.alt || patch2.vl) upd.push({ id: ex.id, patch: patch2 });
       } else {
         if (p.qe && !ex.qe) ex.qe = p.qe;
         if (p.ae && !ex.ae) ex.ae = p.ae;
@@ -4461,7 +4607,7 @@ $(fileId).addEventListener("change", function(){
       var p = fresh[i2];
       var dueDay = iso(today0());
       i2++;
-      col("cards").add({ courseId: fachId, q: p.q, a: p.a, qe: p.qe, ae: p.ae, alt: !!p.alt, level: 0, rating: "", due: dueDay, lastDay: "", seenAt: 0, createdAt: Date.now() + i2 })
+      col("cards").add({ courseId: fachId, q: p.q, a: p.a, qe: p.qe, ae: p.ae, alt: !!p.alt, vl: p.vl || 0, level: 0, rating: "", due: dueDay, lastDay: "", seenAt: 0, createdAt: Date.now() + i2 })
         .then(next, function(e){ resumeRender(); st.textContent = "Import abgebrochen: " + failMsg(e); inp.value = ""; });
     })();
   };
@@ -4743,6 +4889,47 @@ function renderDeko(){
   });
 });
 
+function kkCurve(c){
+  var hist = (kkHistDoc && kkHistDoc.days) || {};
+  var days = 42;
+  var startIso = iso(addDays(today0(), -(days - 1)));
+  var byDay = {}, baseDay = "", base = 0, n = 0;
+  Object.keys(hist).forEach(function(hk){
+    var pp = hk.split("|");
+    if (pp[0] !== c.id || !pp[1]) return;
+    n++;
+    if (pp[1] < startIso){
+      if (!baseDay || pp[1] > baseDay){ baseDay = pp[1]; base = hist[hk]; }
+    } else {
+      byDay[pp[1]] = hist[hk];
+    }
+  });
+  if (n < 2) return null;
+  if (!baseDay){
+    var firstIso = "";
+    Object.keys(byDay).forEach(function(d5){ if (!firstIso || d5 < firstIso) firstIso = d5; });
+    if (firstIso) base = byDay[firstIso];
+  }
+  var series = [], val = base;
+  for (var di = 0; di < days; di++){
+    var dIso = iso(addDays(today0(), -(days - 1 - di)));
+    if (byDay[dIso] !== undefined) val = byDay[dIso];
+    series.push(val);
+  }
+  var maxV = Math.max.apply(null, series.concat([1]));
+  var W = 260, H = 54, PX = 3;
+  var step = (W - PX * 2) / (days - 1);
+  var yOf = function(v){ return H - 5 - (v / maxV) * (H - 12); };
+  var dPath = series.map(function(v, i3){ return (i3 ? "L" : "M") + (PX + i3 * step).toFixed(1) + " " + yOf(v).toFixed(1); }).join("");
+  var col = courseColor(c);
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(c.name) + ': Entwicklung der sicheren Karten">'
+    + '<title>' + esc(c.name) + ': von ' + series[0] + ' auf ' + series[series.length - 1] + ' sichere Karten in 6 Wochen</title>'
+    + '<line x1="0" y1="' + (H - 4.5) + '" x2="' + W + '" y2="' + (H - 4.5) + '" stroke="currentColor" opacity=".18" stroke-width="1"/>'
+    + '<path d="' + dPath + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+    + '<circle cx="' + (PX + (days - 1) * step).toFixed(1) + '" cy="' + yOf(series[series.length - 1]).toFixed(1) + '" r="3.5" fill="' + col + '"/>'
+    + '</svg>';
+  return { svg: svg, first: series[0], last: series[series.length - 1] };
+}
 function renderWeekStats(){
   var el = $("week-stats");
   if (!el) return;
@@ -4764,7 +4951,7 @@ function renderWeekStats(){
   if (kk) parts.push("<strong>" + kk + "</strong> Karteikarten wiederholt");
   if (lab) parts.push("<strong>" + fmtH(lab) + "</strong> im Labor");
   var goalsHtml = "";
-  if (wgoalsDoc && (wgoalsDoc.fokusH > 0 || wgoalsDoc.blocks > 0 || wgoalsDoc.vokDays > 0)){
+  if (wgoalsDoc && (wgoalsDoc.fokusH > 0 || wgoalsDoc.blocks > 0 || wgoalsDoc.vokDays > 0 || wgoalsDoc.cardsDay > 0)){
     var vokDaysNow = 0, vds = vokStats.days || {};
     Object.keys(vds).forEach(function(vk){ if (vk >= wsIso) vokDaysNow++; });
     var goalRow = function(label, val, goal, unit){
@@ -4773,9 +4960,11 @@ function renderWeekStats(){
       return '<div><div class="sub" style="margin:0 0 4px; display:flex; justify-content:space-between; gap:8px"><span>' + label + '</span><span>' + val.toLocaleString("de-DE") + ' / ' + goal.toLocaleString("de-DE") + (unit ? ' ' + unit : '') + (pct >= 100 ? " ✓" : "") + '</span></div>'
         + '<div class="pbar"><span style="width:' + pct + '%"></span></div></div>';
     };
+    var kkToday = ((kkStatsDoc && kkStatsDoc.days) || {})[tIso] || 0;
     goalsHtml = goalRow("Fokus-Zeit", Math.round(fok / 6) / 10, wgoalsDoc.fokusH, "h")
       + goalRow("Lernblöcke", sDone, wgoalsDoc.blocks, "")
-      + goalRow("Vokabel-Tage", vokDaysNow, wgoalsDoc.vokDays, "");
+      + goalRow("Vokabel-Tage", vokDaysNow, wgoalsDoc.vokDays, "")
+      + goalRow("Karten heute", kkToday, wgoalsDoc.cardsDay, "");
   }
   var chartHtml = "";
   (function(){
@@ -4843,14 +5032,27 @@ function renderWeekStats(){
     if (!any) return;
     heatHtml = '<div><div class="hm-grid">' + cols + '</div><p class="sub" style="margin:4px 0 0; font-size:11px">Lern-Aktivität der letzten ' + weeksN + ' Wochen · Spalten = Wochen, Zeilen = Mo–So</p></div>';
   })();
-  el.innerHTML = (parts.length || goalsHtml || chartHtml || heatHtml)
+  var curveHtml = "";
+  (function(){
+    var rows = "";
+    courses.slice().sort(courseOrder).forEach(function(c2){
+      if ((c2.group || "") === "Privat") return;
+      var cv = kkCurve(c2);
+      if (!cv) return;
+      rows += '<div style="display:grid; gap:2px">'
+        + '<div class="sub" style="margin:0; display:flex; justify-content:space-between; gap:8px"><span><span style="color:' + courseColor(c2) + '">●</span> ' + esc(c2.name) + '</span><span>' + cv.last + ' sitzen' + (cv.last !== cv.first ? ' · ' + (cv.last > cv.first ? '+' : '−') + Math.abs(cv.last - cv.first) + ' in 6 Wochen' : '') + '</span></div>'
+        + cv.svg + '</div>';
+    });
+    if (rows) curveHtml = '<div class="card" style="display:grid; gap:12px; margin-top:24px"><div class="fh">Karteikarten-Lernkurve</div><p class="sub" style="margin:0">So viele Karten saßen („Kann ich“) an jedem Tag der letzten 6 Wochen – je Fach.</p>' + rows + '</div>';
+  })();
+  el.innerHTML = ((parts.length || goalsHtml || chartHtml || heatHtml)
     ? '<div class="card" style="display:grid; gap:10px; margin-top:24px"><div class="fh">Diese Woche</div>'
       + (goalsHtml ? '<div style="display:grid; gap:10px">' + goalsHtml + '</div>' : "")
       + (parts.length ? '<p class="sub" style="margin:0">' + parts.join(" · ") + '</p>' : "")
       + chartHtml
       + heatHtml
       + '</div>'
-    : "";
+    : "") + curveHtml;
 }
 
 /* ---- v57: Wochen-Review, Arbeitszeiten-CSV, Schwerste zuerst ---- */
@@ -4938,15 +5140,74 @@ $("kk-hard").addEventListener("click", function(){
   kkEasyCnt = {};
   kkBack = [];
   kkRequeue = false;
-  kkMarkRound = false;
+  kkRoundFlags();
   kkHardRound = true;
-  kkAltRound = false;
-  kkNewRound = false;
-  kkAllRound = false;
   kkMode = true;
   kkCurrent = null; kkShowing = false;
   var c = courseById(fachId);
   if (c) renderKk(c);
+});
+$("kk-mid").addEventListener("click", function(){
+  var pool = kqShuffle(kkPoolFor(fachId).filter(function(k){ return k.rating === "mid"; }));
+  if (!pool.length){ toast("Keine Karten in „Mittel“ – bewerte Karten beim Üben mit „Mittel“."); return; }
+  kkQueue = pool.map(function(k){ return k.id; });
+  kkTotal = kkQueue.length;
+  kkEasyCnt = {};
+  kkBack = [];
+  kkRequeue = false;
+  kkRoundFlags();
+  kkMidRound = true;
+  kkMode = true;
+  kkCurrent = null; kkShowing = false;
+  var c = courseById(fachId);
+  if (c) renderKk(c);
+});
+$("kk-vlgo").addEventListener("click", function(){
+  var von = parseInt($("kk-vl-von").value, 10) || 1;
+  var bis = parseInt($("kk-vl-bis").value, 10) || 99;
+  if (bis < von){ var sw = von; von = bis; bis = sw; }
+  var pool = kqShuffle(kkPoolFor(fachId).filter(function(k){ return k.vl > 0 && k.vl >= von && k.vl <= bis; }));
+  if (!pool.length){ toast("Keine Karten mit VL-Nummer " + von + (bis !== von ? "–" + bis : "") + " in diesem Fach."); return; }
+  kkQueue = pool.map(function(k){ return k.id; });
+  kkTotal = kkQueue.length;
+  kkEasyCnt = {};
+  kkBack = [];
+  kkRequeue = false;
+  kkRoundFlags();
+  kkVlRound = true;
+  kkMode = true;
+  kkCurrent = null; kkShowing = false;
+  var c = courseById(fachId);
+  if (c) renderKk(c);
+});
+$("kk-wronghide").addEventListener("click", function(){
+  kkWrongLast = null;
+  var c = courseById(fachId);
+  if (c) renderKk(c);
+});
+$("kk-wrongredo").addEventListener("click", function(){
+  var ids = (kkWrongLast && kkWrongLast.cid === fachId) ? kkWrongLast.ids : [];
+  var pool = ids.map(function(id2){ return findIn(cards, id2); }).filter(function(x){ return !!x; });
+  if (!pool.length) return;
+  kkQueue = kqShuffle(pool).map(function(k){ return k.id; });
+  kkTotal = kkQueue.length;
+  kkEasyCnt = {};
+  kkBack = [];
+  kkRequeue = true;
+  kkRoundFlags();
+  kkMode = true;
+  kkCurrent = null; kkShowing = false;
+  kkWrongLast = null;
+  var c = courseById(fachId);
+  if (c) renderKk(c);
+});
+$("kk-wrongsave").addEventListener("click", function(){
+  var ids = (kkWrongLast && kkWrongLast.cid === fachId) ? kkWrongLast.ids : [];
+  var pool = ids.map(function(id2){ return findIn(cards, id2); }).filter(function(x){ return !!x; });
+  if (!pool.length) return;
+  var c = courseById(fachId);
+  var txt = pool.map(function(k){ return kkQ(k) + "\n→ " + kkA(k); }).join("\n\n");
+  saveFile("Nochmal anschauen " + ((c && c.name) || "Fach").replace(/[\\\/:*?"<>|]/g, "-") + ".txt", txt, "Liste gespeichert.");
 });
 /* ---- Noten-Ziel ---- */
 function gradeGoalText(){
@@ -5821,7 +6082,7 @@ function armAction(btn, fn, label){
   fn();
 }
 function settingsSnapshot(){
-  return { layout: layoutDoc, design: designDoc, semester: semesterDoc, vokstats: vokStats, myvocab: myVocabDoc, ziel: zielDoc, fokus: fokusDoc, wgoals: wgoalsDoc, kkhist: kkHistDoc, clean: cleanDoc, probe: probeDoc, deko: dekoDoc, worknotes: workNotesDoc };
+  return { layout: layoutDoc, design: designDoc, semester: semesterDoc, vokstats: vokStats, myvocab: myVocabDoc, ziel: zielDoc, fokus: fokusDoc, wgoals: wgoalsDoc, kkhist: kkHistDoc, kkstats: kkStatsDoc, clean: cleanDoc, probe: probeDoc, deko: dekoDoc, worknotes: workNotesDoc };
 }
 function deleteMany(collName, ids, doneMsg){
   if (needDb()) return;
@@ -6181,6 +6442,7 @@ render();
       seenAt: typeof b.seenAt === "number" ? b.seenAt : 0,
       mark: !!b.mark,
       alt: !!b.alt,
+      vl: typeof b.vl === "number" ? b.vl : 0,
       fails: typeof b.fails === "number" ? b.fails : 0,
       createdAt: typeof b.createdAt === "number" ? b.createdAt : 0
     };
@@ -6188,7 +6450,7 @@ render();
   sub("settings", function(id, b){
     return { id: id, data: b };
   }, function(v){
-    layoutDoc = {}; designDoc = {}; semesterDoc = {}; vokStats = {}; myVocabDoc = {}; zielDoc = {}; fokusDoc = {}; wgoalsDoc = {}; kkHistDoc = {}; cleanDoc = {}; probeDoc = {}; dekoDoc = {}; workNotesDoc = {};
+    layoutDoc = {}; designDoc = {}; semesterDoc = {}; vokStats = {}; myVocabDoc = {}; zielDoc = {}; fokusDoc = {}; wgoalsDoc = {}; kkHistDoc = {}; kkStatsDoc = {}; cleanDoc = {}; probeDoc = {}; dekoDoc = {}; workNotesDoc = {};
     v.forEach(function(d){
       if (d.id === "layout") layoutDoc = d.data || {};
       if (d.id === "design") designDoc = d.data || {};
@@ -6199,6 +6461,7 @@ render();
       if (d.id === "fokus") fokusDoc = d.data || {};
       if (d.id === "wgoals") wgoalsDoc = d.data || {};
       if (d.id === "kkhist") kkHistDoc = d.data || {};
+      if (d.id === "kkstats") kkStatsDoc = d.data || {};
       if (d.id === "clean") cleanDoc = d.data || {};
       if (d.id === "probe") probeDoc = d.data || {};
       if (d.id === "worknotes") workNotesDoc = d.data || {};
