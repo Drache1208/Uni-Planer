@@ -2245,9 +2245,9 @@ document.addEventListener("click", function(ev){
     return;
   }
 
-  var sw = ev.target.closest(".sw");
+  var sw = ev.target.closest(".sw[data-colorid]");
   if (sw){
-    if (needDb()) return;
+    if (needDb() || !fachId) return;
     col("courses").doc(fachId).update({ colorId: sw.dataset.colorid })
       .catch(function(e){ toast("Speichern fehlgeschlagen: " + failMsg(e)); });
     return;
@@ -2616,11 +2616,12 @@ function palOk(cid){ return typeof cid === "string" && /^[kp][0-7]$/.test(cid); 
 function renderColPick(boxId, cur){
   var box = $(boxId);
   if (!box) return;
-  var html = '<button type="button" class="ghost colstd" style="flex:none; padding:3px 11px; font-size:12px"' + (palOk(cur) ? "" : " disabled") + '>Standard</button>';
+  var key = (boxId === "heat-swatches") ? "heatCol" : "statCol";
+  var html = '<button type="button" class="ghost colstd" data-colkey="' + key + '" data-col="" style="flex:none; padding:3px 11px; font-size:12px"' + (palOk(cur) ? "" : " disabled") + '>Standard</button>';
   ["k", "p"].forEach(function(t){
     for (var i = 0; i < 8; i++){
       var id = t + i;
-      html += '<button type="button" class="sw" data-col="' + id + '" style="--sc:var(--' + id + ')" aria-pressed="' + String(cur === id) + '" aria-label="' + (t === "k" ? "Knallig" : "Pastell") + " " + (i + 1) + '"></button>';
+      html += '<button type="button" class="sw" data-colkey="' + key + '" data-col="' + id + '" style="--sc:var(--' + id + ')" aria-pressed="' + String(cur === id) + '" aria-label="' + (t === "k" ? "Knallig" : "Pastell") + " " + (i + 1) + '"></button>';
     }
   });
   box.innerHTML = html;
@@ -2649,14 +2650,16 @@ function renderColPreviews(){
   }
 }
 document.addEventListener("click", function(ev){
-  var box = ev.target.closest("#heat-swatches, #stat-swatches");
-  if (!box) return;
-  var sw = ev.target.closest(".sw"), std = ev.target.closest(".colstd");
-  if (!sw && !std) return;
-  var val = sw ? sw.dataset.col : "";
+  /* Ziel steht am Knopf selbst - ein Neu-Rendern durch einen frueheren Handler
+     loest den Knopf aus dem Baum, ein closest() auf den Container ginge dann ins Leere. */
+  var btn = ev.target.closest("[data-colkey]");
+  if (!btn) return;
+  var key = btn.dataset.colkey;
+  if (key !== "heatCol" && key !== "statCol") return;
+  var val = btn.dataset.col || "";
   if (val && !palOk(val)) return;
   var ch = {};
-  ch[box.id === "heat-swatches" ? "heatCol" : "statCol"] = val;
+  ch[key] = val;
   saveDesign(ch);
 });
 function renderDesignView(){
