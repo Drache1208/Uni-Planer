@@ -855,10 +855,13 @@ button.primary, button.ghost, .nav-btn, .paltab, .jumpbar button, .cell, button.
     </div>
     <button class="primary" type="submit">Eintragen</button>
   </form>
-  <div class="card" id="work-today" style="display:grid; gap:8px; margin-bottom:18px" hidden>
-    <div class="fh">Heute</div>
-    <p class="sub" id="wt-line" style="margin:0"></p>
+  <div class="card" id="work-today" style="display:grid; gap:10px; margin-bottom:18px">
+    <div class="fh">Diese Woche</div>
+    <div class="sub" style="margin:0; display:flex; justify-content:space-between; gap:8px"><span id="wt-week-label">Wochensoll 8,5 h</span><span id="wt-week-val"></span></div>
     <div class="pbar"><span id="wt-fill"></span></div>
+    <p class="sub" id="wt-line" style="margin:0"></p>
+    <div style="border-top:1px solid var(--border); padding-top:8px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap"><strong>Überstunden-Konto</strong><strong id="wt-saldo"></strong></div>
+    <p class="sub" id="wt-saldo-sub" style="margin:0"></p>
   </div>
   <div class="card" style="display:grid; gap:10px; margin-bottom:18px">
     <div class="fh">Aufgaben</div>
@@ -6059,12 +6062,21 @@ function fmtH(h){
 }
 function workSaldo(){
   var tIso = iso(today0());
-  var saldo = 0;
-  work.forEach(function(w){ if (w.date && w.date <= tIso) saldo += workHours(w); });
-  var sun = addDays(startOfWeek(parseISO(WORK_CUT)), 6);
-  while (iso(sun) <= tIso){
-    saldo -= WORK_TARGET;
-    sun = addDays(sun, 7);
+  var saldo = 0, wkSum = {};
+  work.forEach(function(w){
+    if (!w.date || w.date > tIso) return;
+    var h = workHours(w);
+    saldo += h;
+    var d = parseISO(w.date);
+    if (d){ var k = iso(startOfWeek(d)); wkSum[k] = (wkSum[k] || 0) + h; }
+  });
+  /* Wochensoll: abgezogen, sobald 8,5 h erreicht sind - spätestens am Sonntag */
+  var mon = startOfWeek(parseISO(WORK_CUT));
+  while (iso(mon) <= tIso){
+    var sunIso = iso(addDays(mon, 6));
+    var done = wkSum[iso(mon)] || 0;
+    if (done >= WORK_TARGET || sunIso <= tIso) saldo -= WORK_TARGET;
+    mon = addDays(mon, 7);
   }
   return Math.round(saldo * 4) / 4;
 }
@@ -6160,10 +6172,7 @@ function renderLabor(){
     if (iso(startOfWeek(d)) === thisWeek && w.date <= tIso) sumWeek += workHours(w);
   });
   var saldo = workSaldo();
-  var afterCut = diffDays(parseISO(WORK_CUT)) <= 0;
-  $("labor-sub").textContent = "Diese Woche gearbeitet: " + fmtH(sumWeek)
-    + " · Überstunden-Konto: " + (saldo >= 0 ? "+" : "−") + fmtH(Math.abs(saldo))
-    + (afterCut ? " (Soll 8,5 h/Woche, wird sonntags abgezogen)" : " (bis 30.11. zählt alles als Überstunden, ab 1.12. wird das Wochensoll 8,5 h jeweils sonntags abgezogen)");
+  $("labor-sub").textContent = "";
   var openW = openShift();
   $("wk-punch").textContent = openW ? ("Ausstempeln (seit " + (openW.date === tIso ? "" : "gestern ") + openW.from + " Uhr)") : "Jetzt einstempeln";
   var todayH = 0, runH = 0;
@@ -6178,20 +6187,30 @@ function renderLabor(){
   var weekLiveH = sumWeek + runH;
   var wtBox = $("work-today");
   if (wtBox){
-    wtBox.hidden = !(todayH > 0 || openW);
+    wtBox.hidden = false;
+    var wkOver2 = weekLiveH > WORK_TARGET ? weekLiveH - WORK_TARGET : 0;
     if (tIso < WORK_CUT){
-      $("wt-line").textContent = "Heute: " + fmtH(todayH) + " – zählt komplett als Überstunden (Soll gilt ab 1.12.)"
-        + (openW ? " · Stempeluhr läuft" : "");
-      $("wt-fill").style.width = Math.min(100, Math.round(todayH / WORK_TARGET * 100)) + "%";
+      $("wt-week-label").textContent = "Einarbeitung – alles zählt als Überstunden";
+      $("wt-week-val").textContent = fmtH(weekLiveH);
       $("wt-fill").style.background = "var(--warn)";
     } else {
-      var wkOver2 = weekLiveH > WORK_TARGET ? weekLiveH - WORK_TARGET : 0;
-      $("wt-line").textContent = "Heute: " + fmtH(todayH) + " · Diese Woche: " + fmtH(Math.min(weekLiveH, WORK_TARGET)) + " von 8,5 h"
-        + (wkOver2 ? " · Überstunden diese Woche: " + fmtH(wkOver2) : "")
-        + (openW ? " · Stempeluhr läuft" : "");
-      $("wt-fill").style.width = Math.min(100, Math.round(weekLiveH / WORK_TARGET * 100)) + "%";
+      $("wt-week-label").textContent = "Wochensoll 8,5 h";
+      $("wt-week-val").textContent = fmtH(Math.min(weekLiveH, WORK_TARGET)) + " von 8,5 h" + (wkOver2 ? " ✓" : "");
       $("wt-fill").style.background = wkOver2 ? "var(--warn)" : "";
     }
+    $("wt-fill").style.width = Math.min(100, Math.round(weekLiveH / WORK_TARGET * 100)) + "%";
+    var wtParts = [];
+    if (todayH > 0 || openW) wtParts.push("Heute: " + fmtH(todayH) + (openW ? " · Stempeluhr läuft" : ""));
+    if (tIso >= WORK_CUT){
+      if (wkOver2) wtParts.push("Soll erreicht – " + fmtH(wkOver2) + " gehen diese Woche aufs Konto");
+      else wtParts.push("Noch " + fmtH(WORK_TARGET - weekLiveH) + " bis zum Wochensoll");
+    }
+    $("wt-line").textContent = wtParts.join(" · ");
+    $("wt-line").hidden = !wtParts.length;
+    $("wt-saldo").textContent = (saldo >= 0 ? "+" : "−") + fmtH(Math.abs(saldo));
+    $("wt-saldo-sub").textContent = tIso < WORK_CUT
+      ? "Bis 30.11. zählt alles als Überstunden. Ab 1.12. werden 8,5 h abgezogen, sobald das Wochensoll erreicht ist – spätestens sonntags."
+      : "8,5 h werden abgezogen, sobald das Wochensoll erreicht ist – spätestens am Sonntag. Arbeitest du in einer Woche weniger, sinkt das Konto am Sonntag.";
   }
 }
 $("work-add").addEventListener("submit", function(ev){
