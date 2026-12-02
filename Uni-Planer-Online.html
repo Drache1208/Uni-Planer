@@ -6061,8 +6061,11 @@ function workSaldo(){
   var tIso = iso(today0());
   var saldo = 0;
   work.forEach(function(w){ if (w.date && w.date <= tIso) saldo += workHours(w); });
-  var dCut = diffDays(parseISO(WORK_CUT));
-  if (dCut <= 0) saldo -= (-dCut + 1) * (WORK_TARGET / 7);
+  var sun = addDays(startOfWeek(parseISO(WORK_CUT)), 6);
+  while (iso(sun) <= tIso){
+    saldo -= WORK_TARGET;
+    sun = addDays(sun, 7);
+  }
   return Math.round(saldo * 4) / 4;
 }
 function openShift(){
@@ -6160,7 +6163,7 @@ function renderLabor(){
   var afterCut = diffDays(parseISO(WORK_CUT)) <= 0;
   $("labor-sub").textContent = "Diese Woche gearbeitet: " + fmtH(sumWeek)
     + " · Überstunden-Konto: " + (saldo >= 0 ? "+" : "−") + fmtH(Math.abs(saldo))
-    + (afterCut ? " (Soll 8,5 h/Woche seit 1.12.)" : " (bis 30.11. zählt alles als Überstunden, Soll 8,5 h/Woche ab 1.12.)");
+    + (afterCut ? " (Soll 8,5 h/Woche, wird sonntags abgezogen)" : " (bis 30.11. zählt alles als Überstunden, ab 1.12. wird das Wochensoll 8,5 h jeweils sonntags abgezogen)");
   var openW = openShift();
   $("wk-punch").textContent = openW ? ("Ausstempeln (seit " + (openW.date === tIso ? "" : "gestern ") + openW.from + " Uhr)") : "Jetzt einstempeln";
   var todayH = 0, runH = 0;
