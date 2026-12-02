@@ -6150,17 +6150,15 @@ function renderLabor(){
   });
   $("work-list").innerHTML = html;
   var thisWeek = iso(startOfWeek(new Date()));
-  var sumWeek = 0, planWeek = 0, sumMonth = 0, m = new Date().getMonth(), y = new Date().getFullYear();
+  var sumWeek = 0;
   work.forEach(function(w){
     var d = parseISO(w.date);
     if (!d) return;
-    var h = workHours(w);
-    if (iso(startOfWeek(d)) === thisWeek){ if (w.date <= tIso) sumWeek += h; else planWeek += h; }
-    if (d.getMonth() === m && d.getFullYear() === y) sumMonth += h;
+    if (iso(startOfWeek(d)) === thisWeek && w.date <= tIso) sumWeek += workHours(w);
   });
   var saldo = workSaldo();
   var afterCut = diffDays(parseISO(WORK_CUT)) <= 0;
-  $("labor-sub").textContent = "Diese Woche: " + fmtH(sumWeek) + (planWeek ? " (+" + fmtH(planWeek) + " geplant)" : "") + " · Dieser Monat: " + fmtH(sumMonth)
+  $("labor-sub").textContent = "Diese Woche gearbeitet: " + fmtH(sumWeek)
     + " · Überstunden-Konto: " + (saldo >= 0 ? "+" : "−") + fmtH(Math.abs(saldo))
     + (afterCut ? " (Soll 8,5 h/Woche seit 1.12.)" : " (bis 30.11. zählt alles als Überstunden, Soll 8,5 h/Woche ab 1.12.)");
   var openW = openShift();
